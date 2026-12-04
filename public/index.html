@@ -31,7 +31,13 @@
 
     <section id="app-view" class="hidden">
       <div class="welcome-row"><div><p class="eyebrow">YOUR PERSONAL MONEY SPACE</p><h1>今天也要好好照顧錢包 <span>♡</span></h1><p class="muted">慢慢記錄，就能看見自己的改變。</p></div><div class="date-pill" id="today-label"></div></div>
-      <nav class="page-nav"><button class="nav-btn active" data-page="plan">✿ 理財規劃</button><button class="nav-btn" data-page="ledger">♡ 每日記帳</button></nav>
+      <nav class="page-nav">
+        <button class="nav-btn active" data-page="plan">✿ 理財規劃</button>
+        <button class="nav-btn" data-page="ledger">♡ 每日記帳</button>
+        <button class="nav-btn" data-page="analytics">✧ 圖表統計</button>
+        <button class="nav-btn" data-page="budgets">▤ 分類預算</button>
+        <button class="nav-btn" data-page="assistant">♡ 理財小幫手</button>
+      </nav>
 
       <section id="plan-page" class="page">
         <div class="panel hero-panel">
@@ -69,9 +75,56 @@
             <label>類別<select id="entry-category"><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>薪資</option><option>獎金</option><option>其他</option></select></label>
             <label>日期<input id="entry-date" type="date" required></label>
             <label>備註（選填）<input id="entry-note" maxlength="120" placeholder="例如：午餐、交通卡加值"></label>
-            <button class="primary full" type="submit">儲存這筆紀錄　♡</button><p id="entry-message" class="message"></p>
+            <button class="primary full" id="entry-submit" type="submit">儲存這筆紀錄　♡</button>
+            <button class="secondary full hidden" id="entry-cancel" type="button">取消編輯</button>
+            <p id="entry-message" class="message"></p>
           </form>
-          <div class="panel records-panel"><div class="records-title"><div><p class="eyebrow">YOUR RECORDS</p><h3>收支明細</h3></div><span id="record-count" class="soft-tag">0 筆</span></div><div id="records-list" class="records-list"><div class="empty-state">還沒有紀錄，新增第一筆吧！<span>♡</span></div></div></div>
+          <div class="panel records-panel"><div class="records-title"><div><p class="eyebrow">YOUR RECORDS</p><h3>收支明細</h3></div><span id="record-count" class="soft-tag">0 筆</span></div>
+            <div class="record-filters">
+              <input id="record-search" type="search" placeholder="搜尋類別或備註…" aria-label="搜尋記帳紀錄">
+              <select id="record-type-filter" aria-label="篩選收支類型"><option value="">全部收支</option><option value="expense">只看支出</option><option value="income">只看收入</option></select>
+              <select id="record-category-filter" aria-label="篩選類別"><option value="">全部類別</option><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>薪資</option><option>獎金</option><option>其他</option></select>
+            </div>
+            <div id="records-list" class="records-list"><div class="empty-state">還沒有紀錄，新增第一筆吧！<span>♡</span></div></div></div>
+        </div>
+      </section>
+
+      <section id="analytics-page" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">YOUR MONEY INSIGHTS</p><h2>把收支變成看得懂的圖表 ✧</h2><p class="muted">依照你選擇的月份，整理收入、支出與消費類別。</p></div><input id="analytics-month" class="month-input" type="month"></div>
+        <div class="ledger-summary">
+          <article class="summary-card"><span>本月收入</span><strong id="chart-income">$0</strong></article>
+          <article class="summary-card"><span>本月支出</span><strong id="chart-expense">$0</strong></article>
+          <article class="summary-card"><span>本月結餘</span><strong id="chart-balance">$0</strong></article>
+        </div>
+        <div class="analytics-grid">
+          <article class="panel"><p class="eyebrow">EXPENSE BREAKDOWN</p><h3>支出類別占比</h3><div class="donut-wrap"><div id="category-donut" class="donut-chart"><span>尚無資料</span></div><div id="category-legend" class="chart-legend"></div></div></article>
+          <article class="panel"><p class="eyebrow">CATEGORY SPENDING</p><h3>各類別支出</h3><div id="category-bars" class="bar-chart"><p class="muted small">目前沒有支出資料。</p></div></article>
+          <article class="panel trend-panel"><p class="eyebrow">SIX MONTH TREND</p><h3>近六個月收支趨勢</h3><div id="trend-chart" class="trend-chart"><p class="muted small">載入中…</p></div></article>
+        </div>
+      </section>
+
+      <section id="budgets-page" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">MONTHLY CATEGORY BUDGETS</p><h2>替每一類花費設定小界線 ♡</h2><p class="muted">設定每月支出上限，系統會依照當月紀錄計算使用進度。</p></div><input id="budget-month" class="month-input" type="month"></div>
+        <div class="budget-layout">
+          <form id="budget-form" class="panel budget-editor"><p class="eyebrow">SET YOUR LIMIT</p><h3>新增／更新分類預算</h3>
+            <label>支出類別<select id="budget-category"><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>其他</option></select></label>
+            <label>每月上限（NT$）<input id="budget-amount" type="number" min="1" step="1" placeholder="例如 5000" required></label>
+            <button class="primary full" type="submit">儲存分類預算 ♡</button><p id="budget-message" class="message"></p>
+            <p class="tiny">同一月份、同一類別再次儲存時，會更新原本的預算。</p>
+          </form>
+          <div class="panel"><div class="records-title"><div><p class="eyebrow">YOUR LIMITS</p><h3>預算使用進度</h3></div><span id="budget-count" class="soft-tag">0 項</span></div><div id="budget-list" class="budget-list"><div class="empty-state">還沒有設定預算。<span>♡</span></div></div></div>
+        </div>
+      </section>
+
+      <section id="assistant-page" class="page hidden">
+        <div class="assistant-hero"><div><p class="eyebrow">PINK MONEY SMART HELPER</p><h2>讓小幫手陪你看懂每一筆花費 ♡</h2><p>依照你選擇月份的收支彙總，整理消費趨勢與預算管理建議。</p></div><div class="assistant-avatar">✧</div></div>
+        <div class="assistant-layout">
+          <div class="panel assistant-panel"><p class="eyebrow">ASK YOUR MONEY HELPER</p><label for="assistant-month">分析月份</label><input id="assistant-month" type="month">
+            <label for="assistant-question">你想了解什麼？（選填）</label><textarea id="assistant-question" rows="3" maxlength="500" placeholder="例如：這個月哪一類花費最多？我可以怎麼調整預算？"></textarea>
+            <button id="assistant-submit" class="primary full" type="button">分析我的收支　✧</button><p id="assistant-message" class="message"></p>
+            <p class="tiny">只會使用當月分類與收支加總，不會傳送你的帳號或逐筆備註。若啟用外部 AI，彙總資料會傳送至 AI 服務處理。</p>
+          </div>
+          <article class="panel assistant-answer"><p class="eyebrow">YOUR MONEY NOTE</p><h3>小幫手的整理</h3><div id="assistant-answer" class="answer-content">選擇月份並按下分析，小幫手就會幫你整理收支狀況。♡</div></article>
         </div>
       </section>
       <footer>Made with ♡ · Pink Money</footer>

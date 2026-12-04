@@ -2,10 +2,13 @@ const $ = (id) => document.getElementById(id);
 let authMode = 'login';
 let currentUser = null;
 let transactions = [];
-const money = n => new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 }).format(n);
+let editingId = null;
+const money = n => new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 }).format(Number(n) || 0);
 const today = new Date();
 const localDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const monthNow = localDate(today).slice(0,7);
+const chartColors = ['#e98eac','#f3b6a0','#b9a5d9','#91b9aa','#edc978','#9eb8df','#d5a2c7','#b8b2a5'];
+const categories = ['飲食','交通','購物','居住','娛樂','學習','醫療','薪資','獎金','其他'];
 
 async function api(url, options={}) {
   const response = await fetch(url, { credentials:'same-origin', headers:{'Content-Type':'application/json', ...(options.headers||{})}, ...options });
@@ -19,10 +22,12 @@ function showApp(user) {
   $('logout-btn').classList.remove('hidden'); $('user-label').textContent = `Hi, ${user.username} ♡`;
   $('today-label').textContent = new Intl.DateTimeFormat('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(today);
   $('entry-date').value = localDate(today); $('month-filter').value = monthNow;
+  $('analytics-month').value = monthNow; $('budget-month').value = monthNow; $('assistant-month').value = monthNow;
   loadTransactions();
 }
 function showAuth() {
-  currentUser = null; $('app-view').classList.add('hidden'); $('auth-view').classList.remove('hidden');
+  currentUser = null; transactions = []; editingId = null;
+  $('app-view').classList.add('hidden'); $('auth-view').classList.remove('hidden');
   $('logout-btn').classList.add('hidden'); $('user-label').textContent = '';
 }
 document.querySelectorAll('[data-auth]').forEach(btn => btn.addEventListener('click', () => {
@@ -31,34 +36,38 @@ document.querySelectorAll('[data-auth]').forEach(btn => btn.addEventListener('cl
   $('auth-title').textContent = authMode === 'login' ? '歡迎回來 ♡' : '建立你的專屬帳號';
   $('auth-subtitle').textContent = authMode === 'login' ? '登入後繼續管理你的日常收支。' : '設定帳號密碼，開始記錄自己的每一筆收支。';
   $('auth-submit').innerHTML = authMode === 'login' ? '登入 Pink Money <span>→</span>' : '建立帳號並開始使用 <span>→</span>';
-  $('password').autocomplete = authMode === 'login' ? 'current-password' : 'new-password';
-  $('auth-message').textContent = '';
+  $('password').autocomplete = authMode === 'login' ? 'current-password' : 'new-password'; $('auth-message').textContent = '';
 }));
 $('auth-form').addEventListener('submit', async e => {
   e.preventDefault(); $('auth-message').textContent = '處理中…';
-  try {
-    const data = await api(`/api/${authMode}`, {method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})});
-    $('password').value = ''; showApp(data.user);
-  } catch(err) {$('auth-message').textContent = err.message;}
+  try { const data = await api(`/api/${authMode}`, {method:'POST',body:JSON.stringify({username:$('username').value,password:$('password').value})}); $('password').value = ''; showApp(data.user); }
+  catch(err) {$('auth-message').textContent = err.message;}
 });
 $('logout-btn').addEventListener('click', async()=>{try{await api('/api/logout',{method:'POST'});}finally{showAuth();}});
+
 document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('click',()=>{
   document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b===btn));
-  $('plan-page').classList.toggle('hidden',btn.dataset.page!=='plan');
-  $('ledger-page').classList.toggle('hidden',btn.dataset.page!=='ledger');
+  document.querySelectorAll('.page').forEach(page=>page.classList.toggle('hidden', page.id !== `${btn.dataset.page}-page`));
   if(btn.dataset.page==='ledger') loadTransactions();
+  if(btn.dataset.page==='analytics') loadAnalytics();
+  if(btn.dataset.page==='budgets') loadBudgets();
 }));
+
 $('calculate-btn').addEventListener('click',()=>{
   const amount = Number($('monthly-amount').value);
   if(!Number.isFinite(amount)||amount<=0){$('plan-error').textContent='請輸入大於 0 的金額。';$('plan-results').classList.add('hidden');return;}
   $('plan-error').textContent='';
   const saving=amount*.3, living=amount*.6, flex=amount*.1;
   $('saving-value').textContent=money(saving);$('living-value').textContent=money(living);$('flex-value').textContent=money(flex);
-  $('weekly-value').textContent=money(living/4);
-  $('principal-value').textContent=money(amount*12/.06);
+  $('weekly-value').textContent=money(living/4);$('principal-value').textContent=money(amount*12/.06);
   $('plan-results').classList.remove('hidden');
 });
+
 $('month-filter').addEventListener('change',loadTransactions);
+$('record-search').addEventListener('input',renderTransactions);
+$('record-type-filter').addEventListener('change',renderTransactions);
+$('record-category-filter').addEventListener('change',renderTransactions);
+
 async function loadTransactions(){
   if(!currentUser)return;
   try {
@@ -68,31 +77,114 @@ async function loadTransactions(){
   }catch(e){$('records-list').textContent=e.message;}
 }
 function renderTransactions(){
-  const income=transactions.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
-  const expense=transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
+  const income=transactions.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0);
+  const expense=transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
   $('income-total').textContent=money(income);$('expense-total').textContent=money(expense);$('balance-total').textContent=money(income-expense);
-  $('record-count').textContent=`${transactions.length} 筆`;
+  const search=($('record-search')?.value||'').trim().toLowerCase();
+  const type=$('record-type-filter')?.value||''; const category=$('record-category-filter')?.value||'';
+  const visible=transactions.filter(t=>(!type||t.type===type)&&(!category||t.category===category)&&(!search||`${t.category} ${t.note} ${t.amount} ${t.date}`.toLowerCase().includes(search)));
+  $('record-count').textContent=`${visible.length} / ${transactions.length} 筆`;
   const list=$('records-list'); list.innerHTML='';
-  if(!transactions.length){list.innerHTML='<div class="empty-state">這個月份還沒有紀錄，新增第一筆吧！<span>♡</span></div>';return;}
+  if(!visible.length){list.innerHTML='<div class="empty-state">沒有符合條件的紀錄。<span>♡</span></div>';return;}
   const icons={'飲食':'☕','交通':'♡','購物':'♢','居住':'⌂','娛樂':'♫','學習':'✎','醫療':'✿','薪資':'＄','獎金':'✧','其他':'♡'};
-  transactions.forEach(t=>{
+  visible.forEach(t=>{
     const row=document.createElement('div');row.className='record';
     const icon=document.createElement('div');icon.className='record-icon';icon.textContent=icons[t.category]||'♡';
     const info=document.createElement('div');const name=document.createElement('div');name.className='record-name';name.textContent=t.category+(t.note?` · ${t.note}`:'');
     const meta=document.createElement('div');meta.className='record-meta';meta.textContent=t.date;info.append(name,meta);
     const amount=document.createElement('div');amount.className=`record-amount ${t.type}`;amount.textContent=`${t.type==='income'?'+':'−'}${money(t.amount)}`;
+    const actions=document.createElement('div');actions.className='record-actions';
+    const edit=document.createElement('button');edit.className='edit-btn';edit.textContent='編輯';edit.addEventListener('click',()=>beginEdit(t));
     const del=document.createElement('button');del.className='delete-btn';del.textContent='刪除';del.setAttribute('aria-label','刪除這筆紀錄');
-    del.addEventListener('click',async()=>{if(!confirm('確定刪除這筆紀錄嗎？'))return;try{await api(`/api/transactions/${t.id}`,{method:'DELETE'});loadTransactions();}catch(e){alert(e.message);}});
-    row.append(icon,info,amount,del);list.append(row);
+    del.addEventListener('click',async()=>{if(!confirm('確定刪除這筆紀錄嗎？'))return;try{await api(`/api/transactions/${t.id}`,{method:'DELETE'});await loadTransactions();}catch(e){alert(e.message);}});
+    actions.append(edit,del);row.append(icon,info,amount,actions);list.append(row);
   });
 }
+function beginEdit(t){
+  editingId=t.id;
+  document.querySelector(`input[name="type"][value="${t.type}"]`).checked=true;
+  $('entry-amount').value=t.amount; $('entry-category').value=t.category; $('entry-date').value=t.date; $('entry-note').value=t.note||'';
+  $('entry-submit').textContent='儲存修改　♡'; $('entry-cancel').classList.remove('hidden'); $('entry-message').textContent='正在編輯這筆紀錄。';
+  $('transaction-form').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function resetEntryForm(){editingId=null;$('transaction-form').reset();$('entry-date').value=localDate(today);$('entry-submit').textContent='儲存這筆紀錄　♡';$('entry-cancel').classList.add('hidden');}
+$('entry-cancel').addEventListener('click',()=>{resetEntryForm();$('entry-message').textContent='已取消編輯。';});
 $('transaction-form').addEventListener('submit',async e=>{
   e.preventDefault();$('entry-message').textContent='儲存中…';
   const payload={type:document.querySelector('input[name="type"]:checked').value,amount:Number($('entry-amount').value),category:$('entry-category').value,date:$('entry-date').value,note:$('entry-note').value};
   try{
-    await api('/api/transactions',{method:'POST',body:JSON.stringify(payload)});
-    $('entry-amount').value='';$('entry-note').value='';$('entry-message').textContent='已成功儲存 ♡';
-    $('month-filter').value=payload.date.slice(0,7);loadTransactions();
+    const wasEditing=Boolean(editingId);
+    if(wasEditing) await api(`/api/transactions/${editingId}`,{method:'PUT',body:JSON.stringify(payload)});
+    else await api('/api/transactions',{method:'POST',body:JSON.stringify(payload)});
+    const targetMonth=payload.date.slice(0,7); $('month-filter').value=targetMonth; resetEntryForm(); $('entry-message').textContent=wasEditing?'已成功更新 ♡':'已成功儲存 ♡';
+    await loadTransactions();
   }catch(err){$('entry-message').textContent=err.message;}
 });
+
+$('analytics-month').addEventListener('change',loadAnalytics);
+async function loadAnalytics(){
+  if(!currentUser)return;
+  const month=$('analytics-month').value||monthNow;
+  try{
+    const data=await api(`/api/transactions?month=${encodeURIComponent(month)}`);
+    const rows=data.transactions;
+    const income=rows.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0);
+    const expenses=rows.filter(t=>t.type==='expense');
+    const expense=expenses.reduce((s,t)=>s+Number(t.amount),0);
+    $('chart-income').textContent=money(income);$('chart-expense').textContent=money(expense);$('chart-balance').textContent=money(income-expense);
+    const totals={}; expenses.forEach(t=>totals[t.category]=(totals[t.category]||0)+Number(t.amount));
+    const items=Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+    const total=items.reduce((s,x)=>s+x[1],0);
+    const donut=$('category-donut'); const legend=$('category-legend'); legend.innerHTML='';
+    if(!total){donut.style.background='conic-gradient(#f7e7ed 0 100%)';donut.innerHTML='<span>尚無支出</span>';}
+    else{
+      let angle=0;const stops=[];
+      items.forEach(([name,value],i)=>{const end=angle+value/total*360;stops.push(`${chartColors[i%chartColors.length]} ${angle}deg ${end}deg`);angle=end;
+        const line=document.createElement('div');line.className='legend-item';const dot=document.createElement('i');dot.style.background=chartColors[i%chartColors.length];const label=document.createElement('span');label.textContent=name;const val=document.createElement('strong');val.textContent=`${Math.round(value/total*100)}%`;line.append(dot,label,val);legend.append(line);});
+      donut.style.background=`conic-gradient(${stops.join(',')})`;donut.innerHTML=`<span>${money(total)}<small>總支出</small></span>`;
+    }
+    const bars=$('category-bars');bars.innerHTML='';
+    if(!items.length)bars.innerHTML='<p class="muted small">目前沒有支出資料。</p>';
+    else items.forEach(([name,value],i)=>{const wrap=document.createElement('div');wrap.className='category-bar-row';const top=document.createElement('div');top.className='bar-label';const n=document.createElement('span');n.textContent=name;const v=document.createElement('strong');v.textContent=money(value);top.append(n,v);const track=document.createElement('div');track.className='bar-track';const fill=document.createElement('i');fill.style.width=`${Math.max(3,value/total*100)}%`;fill.style.background=chartColors[i%chartColors.length];track.append(fill);wrap.append(top,track);bars.append(wrap);});
+    await renderTrend(month);
+  }catch(e){$('category-bars').textContent=e.message;}
+}
+async function renderTrend(selectedMonth){
+  const [year,mon]=selectedMonth.split('-').map(Number);const months=[];
+  for(let offset=5;offset>=0;offset--){const d=new Date(year,mon-1-offset,1);months.push(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`);}
+  const datasets=await Promise.all(months.map(async m=>{const data=await api(`/api/transactions?month=${m}`);const rows=data.transactions;return {month:m.slice(5)+'月',income:rows.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0),expense:rows.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0)};}));
+  const max=Math.max(1,...datasets.flatMap(x=>[x.income,x.expense]));const root=$('trend-chart');root.innerHTML='';
+  datasets.forEach(d=>{const col=document.createElement('div');col.className='trend-column';const pair=document.createElement('div');pair.className='trend-pair';[['income',d.income],['expense',d.expense]].forEach(([type,val])=>{const bar=document.createElement('i');bar.className=type;bar.style.height=`${Math.max(val?3:0,val/max*112)}px`;bar.title=`${type==='income'?'收入':'支出'} ${money(val)}`;pair.append(bar);});const label=document.createElement('span');label.textContent=d.month;col.append(pair,label);root.append(col);});
+}
+
+$('budget-month').addEventListener('change',loadBudgets);
+async function loadBudgets(){
+  if(!currentUser)return;
+  const month=$('budget-month').value||monthNow;
+  try{
+    const [budgetData,txData]=await Promise.all([api(`/api/budgets?month=${month}`),api(`/api/transactions?month=${month}`)]);
+    const spending={};txData.transactions.filter(t=>t.type==='expense').forEach(t=>spending[t.category]=(spending[t.category]||0)+Number(t.amount));
+    const root=$('budget-list');root.innerHTML='';$('budget-count').textContent=`${budgetData.budgets.length} 項`;
+    if(!budgetData.budgets.length){root.innerHTML='<div class="empty-state">還沒有設定預算。<span>♡</span></div>';return;}
+    budgetData.budgets.forEach(b=>{
+      const spent=spending[b.category]||0;const pct=spent/Number(b.amount)*100;const wrap=document.createElement('div');wrap.className='budget-item';
+      const head=document.createElement('div');head.className='budget-item-head';const name=document.createElement('strong');name.textContent=b.category;const figures=document.createElement('span');figures.textContent=`${money(spent)} / ${money(b.amount)}`;head.append(name,figures);
+      const track=document.createElement('div');track.className='budget-track';const fill=document.createElement('i');fill.style.width=`${Math.min(100,pct)}%`;if(pct>=100)fill.classList.add('over');else if(pct>=80)fill.classList.add('near');track.append(fill);
+      const foot=document.createElement('div');foot.className='budget-item-foot';const status=document.createElement('span');status.textContent=pct>=100?`已超出 ${money(spent-Number(b.amount))}`:pct>=80?'已使用超過 80%':`尚可使用 ${money(Number(b.amount)-spent)}`;const del=document.createElement('button');del.className='delete-btn';del.textContent='移除';del.addEventListener('click',async()=>{if(!confirm(`確定移除 ${b.category} 的預算嗎？`))return;try{await api(`/api/budgets/${b.id}`,{method:'DELETE'});loadBudgets();}catch(e){alert(e.message);}});foot.append(status,del);wrap.append(head,track,foot);root.append(wrap);
+    });
+  }catch(e){$('budget-list').textContent=e.message;}
+}
+$('budget-form').addEventListener('submit',async e=>{
+  e.preventDefault();$('budget-message').textContent='儲存中…';
+  try{await api('/api/budgets',{method:'POST',body:JSON.stringify({month:$('budget-month').value||monthNow,category:$('budget-category').value,amount:Number($('budget-amount').value)})});$('budget-amount').value='';$('budget-message').textContent='預算已儲存 ♡';await loadBudgets();}
+  catch(err){$('budget-message').textContent=err.message;}
+});
+
+$('assistant-submit').addEventListener('click',async()=>{
+  $('assistant-submit').disabled=true;$('assistant-submit').textContent='分析中…';$('assistant-message').textContent='正在整理你的收支資料…';$('assistant-answer').textContent='請稍候，小幫手正在分析。';
+  try{const data=await api('/api/assistant',{method:'POST',body:JSON.stringify({month:$('assistant-month').value||monthNow,question:$('assistant-question').value})});$('assistant-answer').textContent=data.answer;$('assistant-message').textContent=data.mode==='ai'?'AI 分析完成 ♡':'基本智慧分析完成（尚未設定外部 AI 服務）';}
+  catch(e){$('assistant-message').textContent=e.message;$('assistant-answer').textContent='目前無法完成分析，請稍後再試。';}
+  finally{$('assistant-submit').disabled=false;$('assistant-submit').textContent='分析我的收支　✧';}
+});
+
 (async()=>{try{const data=await api('/api/me');if(data.user)showApp(data.user);else showAuth();}catch(e){showAuth();}})();

@@ -1,45 +1,39 @@
-# Pink Money｜記帳小工具（Neon PostgreSQL 版本）
+# Pink Money｜Neon PostgreSQL 版本
 
-本版本將原本的 SQLite 資料庫與 SQLite Session 改為 Neon PostgreSQL。
-前端檔案與原本功能保持不變。
+此版本保留原本粉色介面與會員系統，並新增圖表統計、記帳編輯／搜尋、分類預算與理財小幫手。
 
-## 需要的環境變數
+## 功能
 
-- `DATABASE_URL`：Neon 控制台提供的 PostgreSQL 連線字串（請使用含 SSL/TLS 的連線字串）。
+- 會員註冊、登入、登出；密碼使用 bcrypt 雜湊。
+- Neon PostgreSQL 儲存會員、記帳紀錄、分類預算與登入 Session。
+- 每筆交易、每筆預算都綁定 `user_id`；讀取、更新、刪除皆以目前登入者 ID 限制。
+- 記帳：新增、編輯、刪除、月份切換、關鍵字搜尋、收支與類別篩選。
+- 圖表：本月收入／支出／結餘、支出類別占比、類別支出長條圖、近六個月收支趨勢。
+- 分類預算：依月份及類別設定預算，顯示使用進度、接近上限及超支狀態。
+- 理財小幫手：未設定外部 AI 金鑰時使用本機規則式基本分析；設定 `OPENAI_API_KEY` 後可使用 OpenAI Responses API 產生分析。
+
+## Render 環境變數
+
+必要：
+
+- `DATABASE_URL`：Neon PostgreSQL 連線字串（請使用 Neon 提供的 SSL 連線字串）。
 - `SESSION_SECRET`：長且隨機的 Session 密鑰。
-- `NODE_ENV`：Render 設為 `production`。
+- `NODE_ENV`：`production`。
 
-請勿把連線字串、密碼或 `.env` 提交到 GitHub。
+選用（啟用真正的模型生成分析）：
+
+- `OPENAI_API_KEY`：OpenAI API 金鑰。請只放在 Render Environment，不可提交到 GitHub。
+- `OPENAI_MODEL`：模型名稱；未設定時程式預設使用 `gpt-5.5`。
+
+未設定 `OPENAI_API_KEY` 時，理財小幫手仍可使用基本分析，不會呼叫外部 AI API。設定 API 金鑰後，系統只會傳送所選月份的分類與收支彙總、預算及使用者問題，不會傳送帳號名稱或逐筆備註。API 使用可能產生費用，請先確認帳戶權限與費用設定。
 
 ## Render 設定
 
-在 Render 的 Web Service → Environment 加入：
-
-| Key | Value |
-|---|---|
-| `DATABASE_URL` | 從 Neon 複製的連線字串 |
-| `SESSION_SECRET` | 自己產生的長隨機字串 |
-| `NODE_ENV` | `production` |
-
 Build Command：`npm install`
+
 Start Command：`npm start`
 
-本版本不再使用 `DATA_DIR`、SQLite 檔案或 Render Persistent Disk。
-
-## 資料隔離
-
-- 每筆交易都保存 `user_id`。
-- 讀取交易時以登入 Session 的 `user_id` 篩選。
-- 刪除交易時同時比對交易 ID 與登入者 ID。
-- Session 也儲存在 PostgreSQL 的 `user_sessions` 資料表。
-- 使用者名稱以不分大小寫的唯一索引避免重複註冊。
-
-## 重要：舊 SQLite 資料
-
-這個 ZIP 只包含程式碼，不包含舊 SQLite 資料庫檔案。
-切換到 Neon 後，Neon 會建立新的空資料表；原本 SQLite 中的會員與記帳資料不會自動搬過去。
-如果舊網站已經有重要資料，請先取得 SQLite 資料庫備份並完成匯入，再把 Render 切換到這個版本。
-不要先刪除舊服務或舊資料庫。
+本版本不使用 SQLite 或 Render Persistent Disk。Neon 會在啟動時建立缺少的 `users`、`transactions`、`budgets` 資料表；`connect-pg-simple` 會建立 `user_sessions` 資料表。
 
 ## 本機執行
 
@@ -47,12 +41,14 @@ Start Command：`npm start`
 npm install
 ```
 
-設定 `DATABASE_URL`、`SESSION_SECRET` 後執行：
+設定必要環境變數後執行：
 
 ```bash
 npm start
 ```
 
-## 備份提醒
+## 重要提醒
 
-Neon 免費方案不等於永久備份。請定期使用 PostgreSQL `pg_dump` 匯出資料，並將備份放在安全且不公開的地方。
+- 請勿將資料庫連線字串、Session 密鑰或 AI API 金鑰提交到 GitHub。
+- Neon 免費方案不等於永久備份，請定期匯出 PostgreSQL 備份。
+- AI 小幫手只協助整理一般預算與消費紀錄，不提供投資標的或報酬承諾。
