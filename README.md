@@ -1,73 +1,58 @@
-# Pink Money｜記帳小工具
+# Pink Money｜記帳小工具（Neon PostgreSQL 版本）
 
-粉色系雙頁面個人理財與記帳網站，支援多使用者帳號、獨立收支資料及 Render 部署。
+本版本將原本的 SQLite 資料庫與 SQLite Session 改為 Neon PostgreSQL。
+前端檔案與原本功能保持不變。
 
-## 功能
+## 需要的環境變數
 
-- 帳號密碼註冊、登入、登出（不使用 Google OAuth）
-- bcrypt 密碼雜湊；登入後以伺服器 Session 維持登入狀態
-- 每位使用者只能讀取、刪除自己的交易紀錄
-- 理財規劃：30% 儲蓄／投資、60% 生活支出、10% 彈性預留
-- 每週生活費建議：每月金額 × 60% ÷ 4
-- 6% 年報酬率情境試算：每月目標現金流 × 12 ÷ 0.06
-- 每日收入／支出紀錄、月份篩選、收支加總、刪除紀錄
+- `DATABASE_URL`：Neon 控制台提供的 PostgreSQL 連線字串（請使用含 SSL/TLS 的連線字串）。
+- `SESSION_SECRET`：長且隨機的 Session 密鑰。
+- `NODE_ENV`：Render 設為 `production`。
+
+請勿把連線字串、密碼或 `.env` 提交到 GitHub。
+
+## Render 設定
+
+在 Render 的 Web Service → Environment 加入：
+
+| Key | Value |
+|---|---|
+| `DATABASE_URL` | 從 Neon 複製的連線字串 |
+| `SESSION_SECRET` | 自己產生的長隨機字串 |
+| `NODE_ENV` | `production` |
+
+Build Command：`npm install`
+Start Command：`npm start`
+
+本版本不再使用 `DATA_DIR`、SQLite 檔案或 Render Persistent Disk。
+
+## 資料隔離
+
+- 每筆交易都保存 `user_id`。
+- 讀取交易時以登入 Session 的 `user_id` 篩選。
+- 刪除交易時同時比對交易 ID 與登入者 ID。
+- Session 也儲存在 PostgreSQL 的 `user_sessions` 資料表。
+- 使用者名稱以不分大小寫的唯一索引避免重複註冊。
+
+## 重要：舊 SQLite 資料
+
+這個 ZIP 只包含程式碼，不包含舊 SQLite 資料庫檔案。
+切換到 Neon 後，Neon 會建立新的空資料表；原本 SQLite 中的會員與記帳資料不會自動搬過去。
+如果舊網站已經有重要資料，請先取得 SQLite 資料庫備份並完成匯入，再把 Render 切換到這個版本。
+不要先刪除舊服務或舊資料庫。
 
 ## 本機執行
 
-需要 Node.js 20 或更新版本。
-
 ```bash
 npm install
-# macOS / Linux
-SESSION_SECRET="請換成一組長且隨機的字串" npm start
-# Windows PowerShell
-$env:SESSION_SECRET="請換成一組長且隨機的字串"; npm start
 ```
 
-瀏覽器開啟 http://localhost:3000 。本機資料預設存在 `data/pink-money.sqlite`。
-
-## 推送到 GitHub
-
-1. 在 GitHub 建立一個新的空 repository。
-2. 在本資料夾執行：
+設定 `DATABASE_URL`、`SESSION_SECRET` 後執行：
 
 ```bash
-git init
-git add .
-git commit -m "Initial Pink Money app"
-git branch -M main
-git remote add origin https://github.com/你的帳號/你的repository.git
-git push -u origin main
+npm start
 ```
 
-請不要把 `.env`、資料庫檔或密碼提交到 GitHub。
+## 備份提醒
 
-## 部署到 Render
-
-### 建議方式：使用 Blueprint
-
-1. 將專案推送到 GitHub。
-2. 登入 Render，選擇 **New → Blueprint**。
-3. 選擇這個 GitHub repository，Render 會讀取 `render.yaml`。
-4. 確認建立服務。Blueprint 會設定 Node 服務、`/var/data` 持久磁碟，以及自動產生的 `SESSION_SECRET`。
-5. 部署完成後，使用 Render 提供的網址註冊帳號測試。
-
-### 注意
-
-- SQLite 需要持久磁碟；本專案的 Render 設定會把資料庫與 Session 資料放在 `/var/data`。
-- Render 的持久磁碟通常需要付費方案，請在建立前確認目前方案價格與磁碟支援情況。
-- 不要在多個 Render instance 間共用同一個 SQLite 檔案；本專案適合單一 Web Service instance。
-- 若未設定 `SESSION_SECRET`，程式會使用僅供本機開發的預設值。正式部署務必使用 Render 環境變數中的隨機值。
-- 上線前請先用測試帳號確認註冊、登出、重新登入、跨帳號資料隔離與資料持續保存。
-
-## 理財公式說明
-
-假設輸入金額為每月可運用預算 `M`：
-
-- 儲蓄／投資預留：`M × 0.3`
-- 生活支出：`M × 0.6`
-- 彈性預留：`M × 0.1`
-- 每週生活費：`M × 0.6 ÷ 4`
-- 假設年報酬率 6% 的本金試算：`每月目標現金流 × 12 ÷ 0.06`
-
-6% 是使用者輸入的假設情境，並非保證報酬或投資建議。試算以輸入的全部月金額作為每月目標現金流。
+Neon 免費方案不等於永久備份。請定期使用 PostgreSQL `pg_dump` 匯出資料，並將備份放在安全且不公開的地方。

@@ -1,18 +1,14 @@
 services:
   - type: web
-    name: pink-money
+    name: accounting
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install
     startCommand: npm start
-    disk:
-      name: pink-money-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATA_DIR
-        value: /var/data
+      - key: DATABASE_URL
+        sync: false
       - key: SESSION_SECRET
         generateValue: true
