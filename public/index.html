@@ -1,84 +1,82 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>記帳小工具｜本月規劃</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff0f5"><title>Pink Money｜記帳小工具</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>🌸 記帳小工具</h1>
-    <nav><a class="on" href="index.html">本月規劃</a><a href="diary.html">每日記帳</a></nav>
-  <div class="user"><span id="who"></span><button class="ghost" id="out">登出</button></div>
+  <div class="bg-blush"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Pink Money 首頁"><span class="brand-icon">♡</span><span>pink<span class="brand-light">money</span></span></a>
+    <div class="top-actions"><span id="user-label" class="user-label"></span><button id="logout-btn" class="text-button hidden">登出</button></div>
   </header>
 
-  <section class="card">
-    <h2>這個月的錢</h2>
-    <div class="row">
-      <div><label for="income">本月可用金額</label><input id="income" type="number" min="0" inputmode="numeric" placeholder="例如 20000"></div>
-      <div><label for="save">想存多少</label><input id="save" type="number" min="0" inputmode="numeric" placeholder="例如 5000"></div>
-    </div>
-    <div class="msg" id="err"></div>
-  </section>
+  <main>
+    <section id="auth-view" class="auth-wrap">
+      <div class="auth-art"><div class="sparkle">✦</div><div class="coin">＄</div><p class="eyebrow">A LITTLE LOVE FOR YOUR WALLET</p><h1>把每一份努力，<br><span>好好存起來。</span></h1><p class="muted">從今天開始，讓理財變得簡單又可愛。</p><div class="mini-note">♡ 每一筆紀錄，都是更靠近目標的一步</div></div>
+      <div class="panel auth-panel">
+        <div class="tabs"><button class="tab active" data-auth="login">登入</button><button class="tab" data-auth="register">建立帳號</button></div>
+        <h2 id="auth-title">歡迎回來 ♡</h2><p id="auth-subtitle" class="muted small">登入後繼續管理你的日常收支。</p>
+        <form id="auth-form">
+          <label>使用者帳號<input id="username" autocomplete="username" minlength="3" maxlength="24" placeholder="3–24 個英數字或底線" required></label>
+          <label>密碼<input id="password" type="password" autocomplete="current-password" minlength="8" maxlength="72" placeholder="至少 8 個字元" required></label>
+          <button class="primary full" id="auth-submit">登入 Pink Money <span>→</span></button>
+        </form>
+        <p id="auth-message" class="message" role="status"></p><p class="tiny">不使用 Google 帳號，請自行建立專屬帳密。</p>
+      </div>
+    </section>
 
-  <section class="card">
-    <h2>建議花費</h2>
-    <div class="stats" id="stats"></div>
-  </section>
+    <section id="app-view" class="hidden">
+      <div class="welcome-row"><div><p class="eyebrow">YOUR PERSONAL MONEY SPACE</p><h1>今天也要好好照顧錢包 <span>♡</span></h1><p class="muted">慢慢記錄，就能看見自己的改變。</p></div><div class="date-pill" id="today-label"></div></div>
+      <nav class="page-nav"><button class="nav-btn active" data-page="plan">✿ 理財規劃</button><button class="nav-btn" data-page="ledger">♡ 每日記帳</button></nav>
 
-  <section class="card">
-    <h2>各類別分配</h2>
-    <p class="note">比例可以自己改，加起來要等於 100%（例如娛樂 30% 就是 0.3）。</p>
-    <table><thead><tr><th>類別</th><th>比例 %</th><th>本月</th><th>每週</th></tr></thead><tbody id="cats"></tbody></table>
-    <div class="msg" id="sum"></div>
-    <button id="go">儲存規劃</button>
-    <a href="diary.html"><button type="button" class="ghost">去記帳 →</button></a>
-  </section>
-</div>
-<script src="app.js"></script>
-<script type="module">
-import { currentUser, getSettings, saveSettings, logout, errText } from './data.js';
-const $ = id => document.getElementById(id);
-const user = await currentUser();
-$('who').textContent = user.username;
-$('out').onclick = logout;
-const d = await getSettings();
-$('income').value = d.income || '';
-$('save').value = d.save || '';
-$('cats').innerHTML = CATS.map(c =>
-  `<tr><td>${c}</td><td><input type="number" min="0" max="100" data-c="${c}" value="${d.ratios[c] ?? 0}"></td><td data-m="${c}"></td><td data-w="${c}"></td></tr>`).join('');
+      <section id="plan-page" class="page">
+        <div class="panel hero-panel">
+          <div class="hero-copy"><p class="eyebrow">MONTHLY MONEY PLAN</p><h2>先替這個月的錢，<br>安排一個舒服的位置。</h2><p class="muted">輸入每月可運用的金額，看看怎麼分配更清楚。</p></div>
+          <div class="budget-form"><label for="monthly-amount">每月金額（NT$）</label><div class="amount-input"><span>＄</span><input id="monthly-amount" type="number" min="1" step="1" placeholder="例如 30000"></div><button id="calculate-btn" class="primary full">開始規劃　→</button><p id="plan-error" class="message"></p></div>
+          <span class="hero-heart">♡</span>
+        </div>
+        <div id="plan-results" class="hidden">
+          <div class="section-heading"><div><p class="eyebrow">YOUR MONTHLY BREAKDOWN</p><h2>你的每月分配</h2></div><span class="soft-tag">每月理財提案 ✿</span></div>
+          <div class="stats-grid">
+            <article class="stat-card pink"><div class="stat-icon">♡</div><p>儲蓄／投資預留（30%）</p><strong id="saving-value">$0</strong><small>先留給未來的自己</small></article>
+            <article class="stat-card peach"><div class="stat-icon">☼</div><p>生活支出（60%）</p><strong id="living-value">$0</strong><small>食・衣・住・行・育・樂</small></article>
+            <article class="stat-card lilac"><div class="stat-icon">✧</div><p>彈性預留（10%）</p><strong id="flex-value">$0</strong><small>緩衝與未預期支出</small></article>
+          </div>
+          <div class="two-col">
+            <article class="panel"><p class="eyebrow">WEEKLY GUIDE</p><h3>每週花費建議</h3><p class="muted small">以 60% 生活支出平均分成 4 週估算。</p><div class="weekly-amount" id="weekly-value">$0</div><div class="week-bars"><div><span>第 1 週</span><i></i></div><div><span>第 2 週</span><i></i></div><div><span>第 3 週</span><i></i></div><div><span>第 4 週</span><i></i></div></div><p class="tiny">實際月份天數不同，這裡以 4 週作為簡易預算參考。</p></article>
+            <article class="panel formula-panel"><p class="eyebrow">THE FORMULA</p><h3>計算公式說明</h3><div class="formula-row"><span>儲蓄／投資</span><code>每月金額 × 0.3</code></div><div class="formula-row"><span>生活支出</span><code>每月金額 × 0.6</code></div><div class="formula-row"><span>彈性預留</span><code>每月金額 × 0.1</code></div><div class="formula-row"><span>每週生活費</span><code>每月金額 × 0.6 ÷ 4</code></div></article>
+          </div>
+          <article class="panel return-panel"><div><p class="eyebrow">6% ANNUAL RETURN SIMULATOR</p><h3>穩定回報 6% 的現金流試算</h3><p class="muted small">試算需要多少本金，才能以假設年報酬率 6% 產生接近每月目標金額的現金流。</p><div class="formula-chip">每月目標金額 × 12 ÷ 6%</div></div><div class="return-result"><span>假設所需本金</span><strong id="principal-value">$0</strong><small>以生活支出金額作為每月目標現金流</small></div><p class="disclaimer">※ 6% 僅為試算假設，不代表穩定或保證報酬；實際投資可能有波動、虧損、費用與稅負，請勿將此結果視為投資承諾。</p></article>
+        </div>
+      </section>
 
-function render() {
-  const income = +$('income').value || 0, sv = +$('save').value || 0;
-  const p = plan({ income, save: sv });
-  $('err').textContent = sv > income ? '想存的金額比本月金額還多，請調整一下。' : '';
-  $('stats').innerHTML = stat('可花總額', money(p.spend)) + stat('每週建議', money(p.weekly)) + stat('每天建議', money(p.daily)) + stat('存下來', money(Math.min(sv, income)));
-  let sum = 0;
-  document.querySelectorAll('[data-c]').forEach(i => {
-    const r = +i.value || 0; sum += r;
-    document.querySelector(`[data-m="${i.dataset.c}"]`).textContent = money(p.spend * r / 100);
-    document.querySelector(`[data-w="${i.dataset.c}"]`).textContent = money(p.weekly * r / 100);
-  });
-  $('sum').style.color = '';
-  $('sum').textContent = sum === 100 ? '' : `目前加總 ${sum}%，需要等於 100%。`;
-  return sum === 100 && sv <= income;
-}
-document.querySelectorAll('input').forEach(i => i.addEventListener('input', render));
-$('go').addEventListener('click', async () => {
-  if (!render()) return;
-  const ratios = {};
-  document.querySelectorAll('[data-c]').forEach(i => ratios[i.dataset.c] = +i.value || 0);
-  try {
-    await saveSettings({ income: +$('income').value || 0, save: +$('save').value || 0, ratios });
-    $('sum').style.color = '#d94d83';
-    $('sum').textContent = '已儲存，可以去記帳了 ✨';
-  } catch (e) { $('sum').textContent = errText(e); }
-});
-render();
-</script>
+      <section id="ledger-page" class="page hidden">
+        <div class="section-heading"><div><p class="eyebrow">DAILY EXPENSE TRACKER</p><h2>把日常好好記下來 ♡</h2><p class="muted">每一筆小小的紀錄，都讓花費更有方向。</p></div><input id="month-filter" class="month-input" type="month"></div>
+        <div class="ledger-summary">
+          <article class="summary-card"><span>本月收入</span><strong id="income-total">$0</strong></article>
+          <article class="summary-card"><span>本月支出</span><strong id="expense-total">$0</strong></article>
+          <article class="summary-card"><span>本月結餘</span><strong id="balance-total">$0</strong></article>
+        </div>
+        <div class="ledger-layout">
+          <form id="transaction-form" class="panel entry-panel">
+            <p class="eyebrow">ADD A RECORD</p><h3>新增一筆紀錄</h3>
+            <div class="type-switch"><label><input type="radio" name="type" value="expense" checked><span>支出</span></label><label><input type="radio" name="type" value="income"><span>收入</span></label></div>
+            <label>金額（NT$）<input id="entry-amount" type="number" min="1" step="1" placeholder="輸入金額" required></label>
+            <label>類別<select id="entry-category"><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>薪資</option><option>獎金</option><option>其他</option></select></label>
+            <label>日期<input id="entry-date" type="date" required></label>
+            <label>備註（選填）<input id="entry-note" maxlength="120" placeholder="例如：午餐、交通卡加值"></label>
+            <button class="primary full" type="submit">儲存這筆紀錄　♡</button><p id="entry-message" class="message"></p>
+          </form>
+          <div class="panel records-panel"><div class="records-title"><div><p class="eyebrow">YOUR RECORDS</p><h3>收支明細</h3></div><span id="record-count" class="soft-tag">0 筆</span></div><div id="records-list" class="records-list"><div class="empty-state">還沒有紀錄，新增第一筆吧！<span>♡</span></div></div></div>
+        </div>
+      </section>
+      <footer>Made with ♡ · Pink Money</footer>
+    </section>
+  </main>
+  <script src="/app.js"></script>
 </body>
 </html>
