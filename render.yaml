@@ -1,0 +1,21 @@
+# Render Blueprint：一次建立網站與資料庫
+databases:
+  - name: budget-db
+    plan: free
+
+services:
+  - type: web
+    name: budget-tool
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: budget-db
+          property: connectionString
+      - key: SESSION_SECRET
+        generateValue: true

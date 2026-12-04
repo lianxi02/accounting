@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>記帳小工具｜本月規劃</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🌸 記帳小工具</h1>
+    <nav><a class="on" href="index.html">本月規劃</a><a href="diary.html">每日記帳</a></nav>
+  <div class="user"><span id="who"></span><button class="ghost" id="out">登出</button></div>
+  </header>
+
+  <section class="card">
+    <h2>這個月的錢</h2>
+    <div class="row">
+      <div><label for="income">本月可用金額</label><input id="income" type="number" min="0" inputmode="numeric" placeholder="例如 20000"></div>
+      <div><label for="save">想存多少</label><input id="save" type="number" min="0" inputmode="numeric" placeholder="例如 5000"></div>
+    </div>
+    <div class="msg" id="err"></div>
+  </section>
+
+  <section class="card">
+    <h2>建議花費</h2>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card">
+    <h2>各類別分配</h2>
+    <p class="note">比例可以自己改，加起來要等於 100%（例如娛樂 30% 就是 0.3）。</p>
+    <table><thead><tr><th>類別</th><th>比例 %</th><th>本月</th><th>每週</th></tr></thead><tbody id="cats"></tbody></table>
+    <div class="msg" id="sum"></div>
+    <button id="go">儲存規劃</button>
+    <a href="diary.html"><button type="button" class="ghost">去記帳 →</button></a>
+  </section>
+</div>
+<script src="app.js"></script>
+<script type="module">
+import { currentUser, getSettings, saveSettings, logout, errText } from './data.js';
+const $ = id => document.getElementById(id);
+const user = await currentUser();
+$('who').textContent = user.username;
+$('out').onclick = logout;
+const d = await getSettings();
+$('income').value = d.income || '';
+$('save').value = d.save || '';
+$('cats').innerHTML = CATS.map(c =>
+  `<tr><td>${c}</td><td><input type="number" min="0" max="100" data-c="${c}" value="${d.ratios[c] ?? 0}"></td><td data-m="${c}"></td><td data-w="${c}"></td></tr>`).join('');
+
+function render() {
+  const income = +$('income').value || 0, sv = +$('save').value || 0;
+  const p = plan({ income, save: sv });
+  $('err').textContent = sv > income ? '想存的金額比本月金額還多，請調整一下。' : '';
+  $('stats').innerHTML = stat('可花總額', money(p.spend)) + stat('每週建議', money(p.weekly)) + stat('每天建議', money(p.daily)) + stat('存下來', money(Math.min(sv, income)));
+  let sum = 0;
+  document.querySelectorAll('[data-c]').forEach(i => {
+    const r = +i.value || 0; sum += r;
+    document.querySelector(`[data-m="${i.dataset.c}"]`).textContent = money(p.spend * r / 100);
+    document.querySelector(`[data-w="${i.dataset.c}"]`).textContent = money(p.weekly * r / 100);
+  });
+  $('sum').style.color = '';
+  $('sum').textContent = sum === 100 ? '' : `目前加總 ${sum}%，需要等於 100%。`;
+  return sum === 100 && sv <= income;
+}
+document.querySelectorAll('input').forEach(i => i.addEventListener('input', render));
+$('go').addEventListener('click', async () => {
+  if (!render()) return;
+  const ratios = {};
+  document.querySelectorAll('[data-c]').forEach(i => ratios[i.dataset.c] = +i.value || 0);
+  try {
+    await saveSettings({ income: +$('income').value || 0, save: +$('save').value || 0, ratios });
+    $('sum').style.color = '#d94d83';
+    $('sum').textContent = '已儲存，可以去記帳了 ✨';
+  } catch (e) { $('sum').textContent = errText(e); }
+});
+render();
+</script>
+</body>
+</html>
