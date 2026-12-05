@@ -53,13 +53,41 @@ document.querySelectorAll('[data-page]').forEach(btn=>btn.addEventListener('clic
   if(btn.dataset.page==='budgets') loadBudgets();
 }));
 
+const ratioInputs = ['saving-ratio','living-ratio','flex-ratio'];
+function getPlanRatios(){
+  const values = ratioInputs.map(id => Number($(id).value));
+  const validValues = values.every((v,i) => $(ratioInputs[i]).value.trim() !== '' && Number.isFinite(v) && v >= 0 && v <= 100);
+  const total = values.reduce((sum,v)=>sum+v,0);
+  return {saving:values[0],living:values[1],flex:values[2],total,valid:validValues && total === 100};
+}
+function updateRatioTotal(){
+  const ratios=getPlanRatios();
+  const label=$('ratio-total');
+  label.textContent=`目前合計：${ratios.total}%`+(ratios.valid?' ✓':'（需調整至 100%）');
+  label.classList.toggle('invalid',!ratios.valid);
+}
+ratioInputs.forEach(id=>$(id).addEventListener('input',updateRatioTotal));
+$('ratio-reset').addEventListener('click',()=>{
+  $('saving-ratio').value=30;$('living-ratio').value=60;$('flex-ratio').value=10;
+  updateRatioTotal();$('plan-error').textContent='已恢復預設比例。';
+});
+updateRatioTotal();
 $('calculate-btn').addEventListener('click',()=>{
   const amount = Number($('monthly-amount').value);
+  const ratios=getPlanRatios();
   if(!Number.isFinite(amount)||amount<=0){$('plan-error').textContent='請輸入大於 0 的金額。';$('plan-results').classList.add('hidden');return;}
+  if(!ratios.valid){$('plan-error').textContent='請確認三項比例皆介於 0–100%，且加總剛好為 100%。';$('plan-results').classList.add('hidden');return;}
   $('plan-error').textContent='';
-  const saving=amount*.3, living=amount*.6, flex=amount*.1;
+  const saving=amount*ratios.saving/100, living=amount*ratios.living/100, flex=amount*ratios.flex/100;
   $('saving-value').textContent=money(saving);$('living-value').textContent=money(living);$('flex-value').textContent=money(flex);
-  $('weekly-value').textContent=money(living/4);$('principal-value').textContent=money(amount*12/.06);
+  $('saving-percent').textContent=ratios.saving;$('living-percent').textContent=ratios.living;$('flex-percent').textContent=ratios.flex;
+  $('saving-formula').textContent=`每月金額 × ${ratios.saving}%`;
+  $('living-formula').textContent=`每月金額 × ${ratios.living}%`;
+  $('flex-formula').textContent=`每月金額 × ${ratios.flex}%`;
+  $('weekly-formula').textContent=`生活支出 ÷ 4`;
+  $('weekly-value').textContent=money(living/4);
+  // This is a hypothetical calculator only: target monthly cash flow is the living-expense allocation.
+  $('principal-value').textContent=money(living*12/.06);
   $('plan-results').classList.remove('hidden');
 });
 
@@ -182,7 +210,7 @@ $('budget-form').addEventListener('submit',async e=>{
 
 $('assistant-submit').addEventListener('click',async()=>{
   $('assistant-submit').disabled=true;$('assistant-submit').textContent='分析中…';$('assistant-message').textContent='正在整理你的收支資料…';$('assistant-answer').textContent='請稍候，小幫手正在分析。';
-  try{const data=await api('/api/assistant',{method:'POST',body:JSON.stringify({month:$('assistant-month').value||monthNow,question:$('assistant-question').value})});$('assistant-answer').textContent=data.answer;$('assistant-message').textContent=data.mode==='ai'?'AI 分析完成 ♡':'基本智慧分析完成（尚未設定外部 AI 服務）';}
+  try{const data=await api('/api/assistant',{method:'POST',body:JSON.stringify({month:$('assistant-month').value||monthNow,question:$('assistant-question').value})});$('assistant-answer').textContent=data.answer;$('assistant-message').textContent='免費智慧分析完成 ♡';}
   catch(e){$('assistant-message').textContent=e.message;$('assistant-answer').textContent='目前無法完成分析，請稍後再試。';}
   finally{$('assistant-submit').disabled=false;$('assistant-submit').textContent='分析我的收支　✧';}
 });

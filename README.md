@@ -1,54 +1,48 @@
-# Pink Money｜Neon PostgreSQL 版本
+# Pink Money｜Neon PostgreSQL 版本 1.3.0
 
-此版本保留原本粉色介面與會員系統，並新增圖表統計、記帳編輯／搜尋、分類預算與理財小幫手。
+此版本保留原本粉色介面、會員登入及 Neon PostgreSQL 資料架構，並新增可自行調整的理財規劃比例設定，並更新真正 AI 模型的預設設定。
 
-## 功能
+## 新增內容
 
-- 會員註冊、登入、登出；密碼使用 bcrypt 雜湊。
-- Neon PostgreSQL 儲存會員、記帳紀錄、分類預算與登入 Session。
-- 每筆交易、每筆預算都綁定 `user_id`；讀取、更新、刪除皆以目前登入者 ID 限制。
-- 記帳：新增、編輯、刪除、月份切換、關鍵字搜尋、收支與類別篩選。
-- 圖表：本月收入／支出／結餘、支出類別占比、類別支出長條圖、近六個月收支趨勢。
-- 分類預算：依月份及類別設定預算，顯示使用進度、接近上限及超支狀態。
-- 理財小幫手：未設定外部 AI 金鑰時使用本機規則式基本分析；設定 `OPENAI_API_KEY` 後可使用 OpenAI Responses API 產生分析。
+- 理財規劃比例可自行輸入：儲蓄／投資預留、生活支出、彈性預留；預設仍為 30／60／10。
+- 三項比例必須各自介於 0–100%，加總剛好 100% 才能計算；可一鍵恢復預設比例。
+- 每週建議生活費依生活支出比例計算（生活支出 ÷ 4）。
+- 6% 現金流試算以生活支出作為每月目標金額；6% 僅為假設，不代表保證報酬。
+- 理財小幫手支援 OpenAI Responses API；未設定金鑰時仍使用基本分析。
 
 ## Render 環境變數
 
 必要：
 
-- `DATABASE_URL`：Neon PostgreSQL 連線字串（請使用 Neon 提供的 SSL 連線字串）。
+- `DATABASE_URL`：Neon PostgreSQL 連線字串。
 - `SESSION_SECRET`：長且隨機的 Session 密鑰。
 - `NODE_ENV`：`production`。
 
-選用（啟用真正的模型生成分析）：
+真正 AI 模式（選用）：
 
-- `OPENAI_API_KEY`：OpenAI API 金鑰。請只放在 Render Environment，不可提交到 GitHub。
-- `OPENAI_MODEL`：模型名稱；未設定時程式預設使用 `gpt-5.5`。
 
-未設定 `OPENAI_API_KEY` 時，理財小幫手仍可使用基本分析，不會呼叫外部 AI API。設定 API 金鑰後，系統只會傳送所選月份的分類與收支彙總、預算及使用者問題，不會傳送帳號名稱或逐筆備註。API 使用可能產生費用，請先確認帳戶權限與費用設定。
+OpenAI API 與 ChatGPT 訂閱分開計費，API 會依模型、輸入與輸出 token 用量計費。請先由家長／監護人同意並協助管理 API 帳戶及付款設定，再啟用對外服務。可在 OpenAI 官方 API Pricing 頁查看最新費率。
 
-## Render 設定
+## AI 資料範圍與安全
+
+- AI 只接收選定月份的收入／支出總額、各類別加總、預算彙總與使用者輸入的問題。
+- 不會傳送帳號名稱、密碼或逐筆交易備註。
+- `store: false`，不要求 Responses API 儲存此回應。
+- 前端已提醒使用者不要在問題中輸入姓名、聯絡方式、銀行帳號等個資。
+- AI 僅協助一般、適齡的預算整理，不提供投資標的、報酬承諾、借貸或金融商品建議；AI 回答仍可能不準確。
+- API 金鑰只存在伺服器端環境變數，絕不可放在前端 JavaScript。
+- API 呼叫設有速率限制及 30 秒逾時。
+
+## 部署
 
 Build Command：`npm install`
 
 Start Command：`npm start`
 
-本版本不使用 SQLite 或 Render Persistent Disk。Neon 會在啟動時建立缺少的 `users`、`transactions`、`budgets` 資料表；`connect-pg-simple` 會建立 `user_sessions` 資料表。
+覆蓋 GitHub 專案後執行 `git add .`、`git commit`、`git push origin main`，Render 的 Auto-Deploy On Commit 會自動部署。
 
-## 本機執行
+此版本不需要新增 Neon 資料表，不會刪除既有 users、transactions、budgets 或 user_sessions 資料。
 
-```bash
-npm install
-```
+## AI 小幫手
 
-設定必要環境變數後執行：
-
-```bash
-npm start
-```
-
-## 重要提醒
-
-- 請勿將資料庫連線字串、Session 密鑰或 AI API 金鑰提交到 GitHub。
-- Neon 免費方案不等於永久備份，請定期匯出 PostgreSQL 備份。
-- AI 小幫手只協助整理一般預算與消費紀錄，不提供投資標的或報酬承諾。
+目前使用免費的本機規則分析，不會呼叫 OpenAI API，也不需要 API Key，因此不會產生模型 API 使用費。

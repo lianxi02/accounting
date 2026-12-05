@@ -42,21 +42,36 @@
       <section id="plan-page" class="page">
         <div class="panel hero-panel">
           <div class="hero-copy"><p class="eyebrow">MONTHLY MONEY PLAN</p><h2>先替這個月的錢，<br>安排一個舒服的位置。</h2><p class="muted">輸入每月可運用的金額，看看怎麼分配更清楚。</p></div>
-          <div class="budget-form"><label for="monthly-amount">每月金額（NT$）</label><div class="amount-input"><span>＄</span><input id="monthly-amount" type="number" min="1" step="1" placeholder="例如 30000"></div><button id="calculate-btn" class="primary full">開始規劃　→</button><p id="plan-error" class="message"></p></div>
+          <div class="budget-form">
+            <label for="monthly-amount">每月金額（NT$）</label>
+            <div class="amount-input"><span>＄</span><input id="monthly-amount" type="number" min="1" step="1" placeholder="例如 30000"></div>
+            <div class="ratio-editor">
+              <div class="ratio-title"><strong>自訂分配比例</strong><button id="ratio-reset" class="ratio-reset" type="button">恢復 30／60／10</button></div>
+              <p class="tiny">可以自行調整，三項比例加總必須為 100%。</p>
+              <div class="ratio-fields">
+                <label for="saving-ratio">儲蓄／投資預留（%）<input id="saving-ratio" type="number" min="0" max="100" step="1" value="30" inputmode="numeric"></label>
+                <label for="living-ratio">生活支出（%）<input id="living-ratio" type="number" min="0" max="100" step="1" value="60" inputmode="numeric"></label>
+                <label for="flex-ratio">彈性預留（%）<input id="flex-ratio" type="number" min="0" max="100" step="1" value="10" inputmode="numeric"></label>
+              </div>
+              <p id="ratio-total" class="ratio-total" aria-live="polite">目前合計：100%</p>
+            </div>
+            <button id="calculate-btn" class="primary full">開始規劃　→</button>
+            <p id="plan-error" class="message"></p>
+          </div>
           <span class="hero-heart">♡</span>
         </div>
         <div id="plan-results" class="hidden">
           <div class="section-heading"><div><p class="eyebrow">YOUR MONTHLY BREAKDOWN</p><h2>你的每月分配</h2></div><span class="soft-tag">每月理財提案 ✿</span></div>
           <div class="stats-grid">
-            <article class="stat-card pink"><div class="stat-icon">♡</div><p>儲蓄／投資預留（30%）</p><strong id="saving-value">$0</strong><small>先留給未來的自己</small></article>
-            <article class="stat-card peach"><div class="stat-icon">☼</div><p>生活支出（60%）</p><strong id="living-value">$0</strong><small>食・衣・住・行・育・樂</small></article>
-            <article class="stat-card lilac"><div class="stat-icon">✧</div><p>彈性預留（10%）</p><strong id="flex-value">$0</strong><small>緩衝與未預期支出</small></article>
+            <article class="stat-card pink"><div class="stat-icon">♡</div><p>儲蓄／投資預留（<span id="saving-percent">30</span>%）</p><strong id="saving-value">$0</strong><small>先留給未來的自己</small></article>
+            <article class="stat-card peach"><div class="stat-icon">☼</div><p>生活支出（<span id="living-percent">60</span>%）</p><strong id="living-value">$0</strong><small>食・衣・住・行・育・樂</small></article>
+            <article class="stat-card lilac"><div class="stat-icon">✧</div><p>彈性預留（<span id="flex-percent">10</span>%）</p><strong id="flex-value">$0</strong><small>緩衝與未預期支出</small></article>
           </div>
           <div class="two-col">
-            <article class="panel"><p class="eyebrow">WEEKLY GUIDE</p><h3>每週花費建議</h3><p class="muted small">以 60% 生活支出平均分成 4 週估算。</p><div class="weekly-amount" id="weekly-value">$0</div><div class="week-bars"><div><span>第 1 週</span><i></i></div><div><span>第 2 週</span><i></i></div><div><span>第 3 週</span><i></i></div><div><span>第 4 週</span><i></i></div></div><p class="tiny">實際月份天數不同，這裡以 4 週作為簡易預算參考。</p></article>
-            <article class="panel formula-panel"><p class="eyebrow">THE FORMULA</p><h3>計算公式說明</h3><div class="formula-row"><span>儲蓄／投資</span><code>每月金額 × 0.3</code></div><div class="formula-row"><span>生活支出</span><code>每月金額 × 0.6</code></div><div class="formula-row"><span>彈性預留</span><code>每月金額 × 0.1</code></div><div class="formula-row"><span>每週生活費</span><code>每月金額 × 0.6 ÷ 4</code></div></article>
+            <article class="panel"><p class="eyebrow">WEEKLY GUIDE</p><h3>每週花費建議</h3><p class="muted small">依照你設定的生活支出比例，平均分成 4 週估算。</p><div class="weekly-amount" id="weekly-value">$0</div><div class="week-bars"><div><span>第 1 週</span><i></i></div><div><span>第 2 週</span><i></i></div><div><span>第 3 週</span><i></i></div><div><span>第 4 週</span><i></i></div></div><p class="tiny">實際月份天數不同，這裡以 4 週作為簡易預算參考。</p></article>
+            <article class="panel formula-panel"><p class="eyebrow">THE FORMULA</p><h3>計算公式說明</h3><div class="formula-row"><span>儲蓄／投資</span><code id="saving-formula">每月金額 × 30%</code></div><div class="formula-row"><span>生活支出</span><code id="living-formula">每月金額 × 60%</code></div><div class="formula-row"><span>彈性預留</span><code id="flex-formula">每月金額 × 10%</code></div><div class="formula-row"><span>每週生活費</span><code id="weekly-formula">生活支出 ÷ 4</code></div></article>
           </div>
-          <article class="panel return-panel"><div><p class="eyebrow">6% ANNUAL RETURN SIMULATOR</p><h3>穩定回報 6% 的現金流試算</h3><p class="muted small">試算需要多少本金，才能以假設年報酬率 6% 產生接近每月目標金額的現金流。</p><div class="formula-chip">每月目標金額 × 12 ÷ 6%</div></div><div class="return-result"><span>假設所需本金</span><strong id="principal-value">$0</strong><small>以生活支出金額作為每月目標現金流</small></div><p class="disclaimer">※ 6% 僅為試算假設，不代表穩定或保證報酬；實際投資可能有波動、虧損、費用與稅負，請勿將此結果視為投資承諾。</p></article>
+          <article class="panel return-panel"><div><p class="eyebrow">6% ANNUAL RETURN SIMULATOR</p><h3>假設年報酬率 6% 的現金流試算</h3><p class="muted small">試算需要多少本金，才能以假設年報酬率 6% 產生接近每月目標金額的現金流。</p><div class="formula-chip">生活支出 × 12 ÷ 6%</div></div><div class="return-result"><span>假設所需本金</span><strong id="principal-value">$0</strong><small>以生活支出金額作為每月目標現金流</small></div><p class="disclaimer">※ 6% 僅為試算假設，不代表穩定或保證報酬；實際投資可能有波動、虧損、費用與稅負，請勿將此結果視為投資承諾。</p></article>
         </div>
       </section>
 
@@ -120,9 +135,9 @@
         <div class="assistant-hero"><div><p class="eyebrow">PINK MONEY SMART HELPER</p><h2>讓小幫手陪你看懂每一筆花費 ♡</h2><p>依照你選擇月份的收支彙總，整理消費趨勢與預算管理建議。</p></div><div class="assistant-avatar">✧</div></div>
         <div class="assistant-layout">
           <div class="panel assistant-panel"><p class="eyebrow">ASK YOUR MONEY HELPER</p><label for="assistant-month">分析月份</label><input id="assistant-month" type="month">
-            <label for="assistant-question">你想了解什麼？（選填）</label><textarea id="assistant-question" rows="3" maxlength="500" placeholder="例如：這個月哪一類花費最多？我可以怎麼調整預算？"></textarea>
+            <label for="assistant-question">你想了解什麼？（選填）</label><textarea id="assistant-question" rows="3" maxlength="300" placeholder="例如：這個月哪一類花費最多？我可以怎麼調整預算？"></textarea>
             <button id="assistant-submit" class="primary full" type="button">分析我的收支　✧</button><p id="assistant-message" class="message"></p>
-            <p class="tiny">只會使用當月分類與收支加總，不會傳送你的帳號或逐筆備註。若啟用外部 AI，彙總資料會傳送至 AI 服務處理。</p>
+            <p class="tiny">啟用真正 AI 時，會將所選月份的分類與收支彙總及你的問題傳送至 OpenAI API；不會傳送帳號或逐筆備註。請勿在問題中輸入姓名、聯絡方式、銀行帳號等個人資料。AI 僅協助一般預算整理，內容可能有誤，不提供投資或借貸建議；API 依用量另外計費。</p>
           </div>
           <article class="panel assistant-answer"><p class="eyebrow">YOUR MONEY NOTE</p><h3>小幫手的整理</h3><div id="assistant-answer" class="answer-content">選擇月份並按下分析，小幫手就會幫你整理收支狀況。♡</div></article>
         </div>

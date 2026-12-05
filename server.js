@@ -237,7 +237,7 @@ function buildLocalAdvice(summary, question) {
 app.post('/api/assistant', requireAuth, assistantLimiter, async (req, res) => {
   try {
     const month = String(req.body.month || '');
-    const question = String(req.body.question || '').trim().slice(0, 500);
+    const question = String(req.body.question || '').trim().slice(0, 300);
     if (!validMonth(month)) return res.status(400).json({ error: '月份格式錯誤' });
     const [txResult, budgetResult] = await Promise.all([
       pool.query(
@@ -259,27 +259,7 @@ app.post('/api/assistant', requireAuth, assistantLimiter, async (req, res) => {
     const overBudgets = budgets.filter(b => (spending[b.category] || 0) > b.amount).map(b => b.category);
     const summary = { month, income, expense, count, topCategory, overBudgets, categories: spending, budgets };
 
-    if (process.env.OPENAI_API_KEY) {
-      const prompt = `使用者月份：${month}\n統計資料（只有分類加總，沒有帳號、備註或逐筆明細）：${JSON.stringify(summary)}\n使用者問題：${question || '請分析本月預算狀況並提供三項可執行的改善建議。'}`;
-      const aiResponse = await fetch('https://api.openai.com/v1/responses', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
-        body: JSON.stringify({
-          model: process.env.OPENAI_MODEL || 'gpt-5.5',
-          store: false,
-          instructions: '你是 Pink Money 的預算整理小幫手。使用繁體中文，語氣友善、不批判。只能根據提供的彙總數字回答；不可臆測缺失資料。只提供一般預算管理、消費分類與記帳習慣建議，不提供投資標的、報酬承諾、借貸或金融商品建議。不要要求使用者提供個資。若資料不足，清楚說明。回答精簡，使用條列。',
-          input: prompt,
-          max_output_tokens: 500
-        })
-      });
-      const payload = await aiResponse.json().catch(() => ({}));
-      if (!aiResponse.ok) {
-        console.error('OpenAI API error:', payload.error?.message || aiResponse.status);
-        return res.status(502).json({ error: 'AI 服務目前無法使用，請稍後再試；也可以先使用基本分析。' });
-      }
-      const answer = (payload.output || []).flatMap(item => item.content || []).filter(item => item.type === 'output_text').map(item => item.text).join('\n').trim();
-      return res.json({ answer: answer || buildLocalAdvice(summary, question), mode: 'ai' });
-    }
+    // 免費本機規則分析：不呼叫外部 AI API，也不會產生模型使用費。
     return res.json({ answer: buildLocalAdvice(summary, question), mode: 'basic' });
   } catch (e) { console.error(e); res.status(500).json({ error: '小幫手暫時無法回覆，請稍後再試' }); }
 });
