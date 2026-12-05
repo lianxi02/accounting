@@ -71,12 +71,23 @@
             <article class="panel"><p class="eyebrow">WEEKLY GUIDE</p><h3>每週花費建議</h3><p class="muted small">依照你設定的生活支出比例，平均分成 4 週估算。</p><div class="weekly-amount" id="weekly-value">$0</div><div class="week-bars"><div><span>第 1 週</span><i></i></div><div><span>第 2 週</span><i></i></div><div><span>第 3 週</span><i></i></div><div><span>第 4 週</span><i></i></div></div><p class="tiny">實際月份天數不同，這裡以 4 週作為簡易預算參考。</p></article>
             <article class="panel formula-panel"><p class="eyebrow">THE FORMULA</p><h3>計算公式說明</h3><div class="formula-row"><span>儲蓄／投資</span><code id="saving-formula">每月金額 × 30%</code></div><div class="formula-row"><span>生活支出</span><code id="living-formula">每月金額 × 60%</code></div><div class="formula-row"><span>彈性預留</span><code id="flex-formula">每月金額 × 10%</code></div><div class="formula-row"><span>每週生活費</span><code id="weekly-formula">生活支出 ÷ 4</code></div></article>
           </div>
+          <article class="panel apply-plan-panel">
+            <div><p class="eyebrow">USE YOUR PLAN</p><h3>把這份規劃套用到每日記帳 ♡</h3><p class="muted small">套用後會在每日記帳顯示三項分配進度；不套用也完全不影響原本記帳功能。</p></div>
+            <label class="apply-month-label">套用月份<input id="plan-month" type="month"></label>
+            <button id="apply-plan-btn" class="primary" type="button">一鍵套用至每日記帳 ♡</button>
+            <p id="apply-plan-message" class="message" aria-live="polite"></p>
+          </article>
           <article class="panel return-panel"><div><p class="eyebrow">6% ANNUAL RETURN SIMULATOR</p><h3>假設年報酬率 6% 的現金流試算</h3><p class="muted small">試算需要多少本金，才能以假設年報酬率 6% 產生接近每月目標金額的現金流。</p><div class="formula-chip">生活支出 × 12 ÷ 6%</div></div><div class="return-result"><span>假設所需本金</span><strong id="principal-value">$0</strong><small>以生活支出金額作為每月目標現金流</small></div><p class="disclaimer">※ 6% 僅為試算假設，不代表穩定或保證報酬；實際投資可能有波動、虧損、費用與稅負，請勿將此結果視為投資承諾。</p></article>
         </div>
       </section>
 
       <section id="ledger-page" class="page hidden">
         <div class="section-heading"><div><p class="eyebrow">DAILY EXPENSE TRACKER</p><h2>把日常好好記下來 ♡</h2><p class="muted">每一筆小小的紀錄，都讓花費更有方向。</p></div><input id="month-filter" class="month-input" type="month"></div>
+        <div id="applied-plan-panel" class="panel applied-plan-panel hidden">
+          <div class="records-title"><div><p class="eyebrow">YOUR MONTHLY PLAN</p><h3>本月理財規劃進度 ♡</h3></div><button id="cancel-applied-plan" class="secondary" type="button">取消套用</button></div>
+          <p class="tiny">新增支出可歸入「生活支出」或「彈性預留」；另可用「儲蓄」紀錄追蹤存入金額。原有紀錄不會被修改。</p>
+          <div id="applied-plan-progress" class="plan-progress-grid"></div>
+        </div>
         <div class="ledger-summary">
           <article class="summary-card"><span>本月收入</span><strong id="income-total">$0</strong></article>
           <article class="summary-card"><span>本月支出</span><strong id="expense-total">$0</strong></article>
@@ -85,10 +96,11 @@
         <div class="ledger-layout">
           <form id="transaction-form" class="panel entry-panel">
             <p class="eyebrow">ADD A RECORD</p><h3>新增一筆紀錄</h3>
-            <div class="type-switch"><label><input type="radio" name="type" value="expense" checked><span>支出</span></label><label><input type="radio" name="type" value="income"><span>收入</span></label></div>
+            <div class="type-switch"><label><input type="radio" name="type" value="expense" checked><span>支出</span></label><label><input type="radio" name="type" value="income"><span>收入</span></label><label><input type="radio" name="type" value="saving"><span>儲蓄</span></label></div>
             <label>金額（NT$）<input id="entry-amount" type="number" min="1" step="1" placeholder="輸入金額" required></label>
-            <label>類別<select id="entry-category"><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>薪資</option><option>獎金</option><option>其他</option></select></label>
+            <label id="category-field">類別<select id="entry-category"><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>薪資</option><option>獎金</option><option>儲蓄</option><option>其他</option></select></label>
             <label>日期<input id="entry-date" type="date" required></label>
+            <label id="allocation-field" class="hidden">歸屬規劃<select id="allocation-bucket"><option value="living">生活支出</option><option value="flex">彈性預留</option></select></label>
             <label>備註（選填）<input id="entry-note" maxlength="120" placeholder="例如：午餐、交通卡加值"></label>
             <button class="primary full" id="entry-submit" type="submit">儲存這筆紀錄　♡</button>
             <button class="secondary full hidden" id="entry-cancel" type="button">取消編輯</button>
@@ -97,8 +109,8 @@
           <div class="panel records-panel"><div class="records-title"><div><p class="eyebrow">YOUR RECORDS</p><h3>收支明細</h3></div><span id="record-count" class="soft-tag">0 筆</span></div>
             <div class="record-filters">
               <input id="record-search" type="search" placeholder="搜尋類別或備註…" aria-label="搜尋記帳紀錄">
-              <select id="record-type-filter" aria-label="篩選收支類型"><option value="">全部收支</option><option value="expense">只看支出</option><option value="income">只看收入</option></select>
-              <select id="record-category-filter" aria-label="篩選類別"><option value="">全部類別</option><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>薪資</option><option>獎金</option><option>其他</option></select>
+              <select id="record-type-filter" aria-label="篩選收支類型"><option value="">全部收支</option><option value="expense">只看支出</option><option value="income">只看收入</option><option value="saving">只看儲蓄</option></select>
+              <select id="record-category-filter" aria-label="篩選類別"><option value="">全部類別</option><option>飲食</option><option>交通</option><option>購物</option><option>居住</option><option>娛樂</option><option>學習</option><option>醫療</option><option>薪資</option><option>獎金</option><option>儲蓄</option><option>其他</option></select>
             </div>
             <div id="records-list" class="records-list"><div class="empty-state">還沒有紀錄，新增第一筆吧！<span>♡</span></div></div></div>
         </div>
@@ -137,7 +149,7 @@
           <div class="panel assistant-panel"><p class="eyebrow">ASK YOUR MONEY HELPER</p><label for="assistant-month">分析月份</label><input id="assistant-month" type="month">
             <label for="assistant-question">你想了解什麼？（選填）</label><textarea id="assistant-question" rows="3" maxlength="300" placeholder="例如：這個月哪一類花費最多？我可以怎麼調整預算？"></textarea>
             <button id="assistant-submit" class="primary full" type="button">分析我的收支　✧</button><p id="assistant-message" class="message"></p>
-            <p class="tiny">啟用真正 AI 時，會將所選月份的分類與收支彙總及你的問題傳送至 OpenAI API；不會傳送帳號或逐筆備註。請勿在問題中輸入姓名、聯絡方式、銀行帳號等個人資料。AI 僅協助一般預算整理，內容可能有誤，不提供投資或借貸建議；API 依用量另外計費。</p>
+            <p class="tiny">小幫手使用免費的本機規則整理收支摘要，不會呼叫付費 AI API。分析結果僅供一般預算整理參考。</p>
           </div>
           <article class="panel assistant-answer"><p class="eyebrow">YOUR MONEY NOTE</p><h3>小幫手的整理</h3><div id="assistant-answer" class="answer-content">選擇月份並按下分析，小幫手就會幫你整理收支狀況。♡</div></article>
         </div>

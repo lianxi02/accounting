@@ -3,6 +3,8 @@ let authMode = 'login';
 let currentUser = null;
 let transactions = [];
 let editingId = null;
+let calculatedPlan = null;
+let activePlan = null;
 const money = n => new Intl.NumberFormat('zh-TW', { style: 'currency', currency: 'TWD', maximumFractionDigits: 0 }).format(Number(n) || 0);
 const today = new Date();
 const localDate = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -22,9 +24,10 @@ function showApp(user) {
   $('logout-btn').classList.remove('hidden'); $('user-label').textContent = `Hi, ${user.username} ♡`;
   $('today-label').textContent = new Intl.DateTimeFormat('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'long'}).format(today);
   $('entry-date').value = localDate(today); $('month-filter').value = monthNow;
-  $('analytics-month').value = monthNow; $('budget-month').value = monthNow; $('assistant-month').value = monthNow;
+  $('analytics-month').value = monthNow; $('budget-month').value = monthNow; $('assistant-month').value = monthNow; $('plan-month').value = monthNow;
   loadTransactions();
 }
+
 function showAuth() {
   currentUser = null; transactions = []; editingId = null;
   $('app-view').classList.add('hidden'); $('auth-view').classList.remove('hidden');
@@ -88,7 +91,21 @@ $('calculate-btn').addEventListener('click',()=>{
   $('weekly-value').textContent=money(living/4);
   // This is a hypothetical calculator only: target monthly cash flow is the living-expense allocation.
   $('principal-value').textContent=money(living*12/.06);
+  calculatedPlan={savingAmount:saving,livingAmount:living,flexAmount:flex,savingRatio:ratios.saving,livingRatio:ratios.living,flexRatio:ratios.flex};
   $('plan-results').classList.remove('hidden');
+  $('apply-plan-message').textContent='';
+});
+
+$('apply-plan-btn').addEventListener('click',async()=>{
+  if(!calculatedPlan){$('apply-plan-message').textContent='請先完成理財規劃計算。';return;}
+  const month=$('plan-month').value||monthNow;
+  $('apply-plan-btn').disabled=true;$('apply-plan-message').textContent='套用中…';
+  try{
+    await api('/api/plans',{method:'POST',body:JSON.stringify({month,...calculatedPlan})});
+    $('apply-plan-message').textContent=`已套用至 ${month} 的每日記帳 ♡`;
+    if(($('month-filter').value||monthNow)===month) await loadTransactions();
+  }catch(e){$('apply-plan-message').textContent=e.message;}
+  finally{$('apply-plan-btn').disabled=false;}
 });
 
 $('month-filter').addEventListener('change',loadTransactions);
@@ -100,27 +117,73 @@ async function loadTransactions(){
   if(!currentUser)return;
   try {
     const month=$('month-filter').value||monthNow;
-    const data=await api(`/api/transactions?month=${encodeURIComponent(month)}`);
-    transactions=data.transactions; renderTransactions();
+    const [data,planData]=await Promise.all([
+      api(`/api/transactions?month=${encodeURIComponent(month)}`),
+      api(`/api/plans?month=${encodeURIComponent(month)}`)
+    ]);
+    transactions=data.transactions; activePlan=planData.plan; renderTransactions(); renderAppliedPlan(); updateAllocationField();
   }catch(e){$('records-list').textContent=e.message;}
 }
+function renderAppliedPlan(){
+  const panel=$('applied-plan-panel');
+  if(!activePlan){panel.classList.add('hidden');return;}
+  panel.classList.remove('hidden');
+  const usedSaving=transactions.filter(t=>t.type==='saving').reduce((sum,t)=>sum+Number(t.amount),0);
+  const usedLiving=transactions.filter(t=>t.type==='expense'&&t.allocation_bucket==='living').reduce((sum,t)=>sum+Number(t.amount),0);
+  const usedFlex=transactions.filter(t=>t.type==='expense'&&t.allocation_bucket==='flex').reduce((sum,t)=>sum+Number(t.amount),0);
+  const rows=[
+    {key:'saving',name:'儲蓄預留',target:Number(activePlan.saving_amount),used:usedSaving},
+    {key:'living',name:'生活支出',target:Number(activePlan.living_amount),used:usedLiving},
+    {key:'flex',name:'彈性預留',target:Number(activePlan.flex_amount),used:usedFlex}
+  ];
+  const root=$('applied-plan-progress');root.innerHTML='';
+  rows.forEach(item=>{
+    const used=item.used||0;const pct=item.target>0?used/item.target*100:(used>0?100:0);
+    const wrap=document.createElement('div');wrap.className='plan-progress-item';
+    const head=document.createElement('div');head.className='plan-progress-head';
+    const name=document.createElement('strong');name.textContent=item.name;
+    const figures=document.createElement('span');figures.textContent=`${money(used)} / ${money(item.target)}`;
+    head.append(name,figures);
+    const track=document.createElement('div');track.className='plan-progress-track';const fill=document.createElement('i');fill.style.width=`${Math.min(100,pct)}%`;if(pct>=100&&item.key!=='saving')fill.classList.add('over');track.append(fill);
+    const foot=document.createElement('p');foot.className='tiny';foot.textContent=item.key==='saving'?(pct>=100?`已達成儲蓄目標，超出 ${money(used-item.target)}`:`還差 ${money(Math.max(0,item.target-used))} 達成儲蓄目標`):(pct>=100?`已超出 ${money(used-item.target)}`:`尚可使用 ${money(Math.max(0,item.target-used))}`);
+    wrap.append(head,track,foot);root.append(wrap);
+  });
+}
+function updateAllocationField(){
+  const selectedType=document.querySelector('input[name="type"]:checked')?.value;
+  const isExpense=selectedType==='expense';
+  $('category-field').classList.toggle('hidden',selectedType==='saving');
+  if(selectedType==='saving')$('entry-category').value='儲蓄';
+  else if($('entry-category').value==='儲蓄')$('entry-category').value='其他';
+  const entryMonth=($('entry-date').value||'').slice(0,7);
+  $('allocation-field').classList.toggle('hidden',!(activePlan&&activePlan.month===entryMonth&&isExpense));
+}
+document.querySelectorAll('input[name="type"]').forEach(r=>r.addEventListener('change',updateAllocationField));
+$('entry-date').addEventListener('change',updateAllocationField);
+$('cancel-applied-plan').addEventListener('click',async()=>{
+  const month=$('month-filter').value||monthNow;
+  if(!confirm(`確定取消 ${month} 的理財規劃套用嗎？原有記帳紀錄不會被刪除。`))return;
+  try{await api(`/api/plans/${month}`,{method:'DELETE'});activePlan=null;renderAppliedPlan();updateAllocationField();$('apply-plan-message').textContent=`已取消 ${month} 的套用。`;}catch(e){alert(e.message);}
+});
+
 function renderTransactions(){
   const income=transactions.filter(t=>t.type==='income').reduce((s,t)=>s+Number(t.amount),0);
   const expense=transactions.filter(t=>t.type==='expense').reduce((s,t)=>s+Number(t.amount),0);
-  $('income-total').textContent=money(income);$('expense-total').textContent=money(expense);$('balance-total').textContent=money(income-expense);
+  const saving=transactions.filter(t=>t.type==='saving').reduce((s,t)=>s+Number(t.amount),0);
+  $('income-total').textContent=money(income);$('expense-total').textContent=money(expense);$('balance-total').textContent=money(income-expense-saving);
   const search=($('record-search')?.value||'').trim().toLowerCase();
   const type=$('record-type-filter')?.value||''; const category=$('record-category-filter')?.value||'';
   const visible=transactions.filter(t=>(!type||t.type===type)&&(!category||t.category===category)&&(!search||`${t.category} ${t.note} ${t.amount} ${t.date}`.toLowerCase().includes(search)));
   $('record-count').textContent=`${visible.length} / ${transactions.length} 筆`;
   const list=$('records-list'); list.innerHTML='';
   if(!visible.length){list.innerHTML='<div class="empty-state">沒有符合條件的紀錄。<span>♡</span></div>';return;}
-  const icons={'飲食':'☕','交通':'♡','購物':'♢','居住':'⌂','娛樂':'♫','學習':'✎','醫療':'✿','薪資':'＄','獎金':'✧','其他':'♡'};
+  const icons={'飲食':'☕','交通':'♡','購物':'♢','居住':'⌂','娛樂':'♫','學習':'✎','醫療':'✿','薪資':'＄','獎金':'✧','儲蓄':'♡','其他':'♡'};
   visible.forEach(t=>{
     const row=document.createElement('div');row.className='record';
     const icon=document.createElement('div');icon.className='record-icon';icon.textContent=icons[t.category]||'♡';
     const info=document.createElement('div');const name=document.createElement('div');name.className='record-name';name.textContent=t.category+(t.note?` · ${t.note}`:'');
-    const meta=document.createElement('div');meta.className='record-meta';meta.textContent=t.date;info.append(name,meta);
-    const amount=document.createElement('div');amount.className=`record-amount ${t.type}`;amount.textContent=`${t.type==='income'?'+':'−'}${money(t.amount)}`;
+    const meta=document.createElement('div');meta.className='record-meta';meta.textContent=t.date+(t.allocation_bucket?` · ${t.allocation_bucket==='living'?'生活支出':'彈性預留'}`:'');info.append(name,meta);
+    const amount=document.createElement('div');amount.className=`record-amount ${t.type}`;amount.textContent=t.type==='saving'?`存入 ${money(t.amount)}`:`${t.type==='income'?'+':'−'}${money(t.amount)}`;
     const actions=document.createElement('div');actions.className='record-actions';
     const edit=document.createElement('button');edit.className='edit-btn';edit.textContent='編輯';edit.addEventListener('click',()=>beginEdit(t));
     const del=document.createElement('button');del.className='delete-btn';del.textContent='刪除';del.setAttribute('aria-label','刪除這筆紀錄');
@@ -131,15 +194,17 @@ function renderTransactions(){
 function beginEdit(t){
   editingId=t.id;
   document.querySelector(`input[name="type"][value="${t.type}"]`).checked=true;
-  $('entry-amount').value=t.amount; $('entry-category').value=t.category; $('entry-date').value=t.date; $('entry-note').value=t.note||'';
+  $('entry-amount').value=t.amount; $('entry-category').value=t.category; $('entry-date').value=t.date; $('entry-note').value=t.note||''; if(t.allocation_bucket)$('allocation-bucket').value=t.allocation_bucket; updateAllocationField();
   $('entry-submit').textContent='儲存修改　♡'; $('entry-cancel').classList.remove('hidden'); $('entry-message').textContent='正在編輯這筆紀錄。';
   $('transaction-form').scrollIntoView({behavior:'smooth',block:'start'});
 }
-function resetEntryForm(){editingId=null;$('transaction-form').reset();$('entry-date').value=localDate(today);$('entry-submit').textContent='儲存這筆紀錄　♡';$('entry-cancel').classList.add('hidden');}
+function resetEntryForm(){editingId=null;$('transaction-form').reset();$('entry-date').value=localDate(today);$('entry-submit').textContent='儲存這筆紀錄　♡';$('entry-cancel').classList.add('hidden');updateAllocationField();}
 $('entry-cancel').addEventListener('click',()=>{resetEntryForm();$('entry-message').textContent='已取消編輯。';});
 $('transaction-form').addEventListener('submit',async e=>{
   e.preventDefault();$('entry-message').textContent='儲存中…';
-  const payload={type:document.querySelector('input[name="type"]:checked').value,amount:Number($('entry-amount').value),category:$('entry-category').value,date:$('entry-date').value,note:$('entry-note').value};
+  const type= document.querySelector('input[name="type"]:checked').value;
+  if(type==='saving')$('entry-category').value='儲蓄';
+  const payload={type,amount:Number($('entry-amount').value),category:$('entry-category').value,date:$('entry-date').value,note:$('entry-note').value,allocationBucket:(activePlan&&activePlan.month===($('entry-date').value||'').slice(0,7)&&type==='expense')?$('allocation-bucket').value:null};
   try{
     const wasEditing=Boolean(editingId);
     if(wasEditing) await api(`/api/transactions/${editingId}`,{method:'PUT',body:JSON.stringify(payload)});
